@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aria Dashboard 🎛️
 
-## Getting Started
+The web control panel for **[Aria Voice AI](https://github.com/VinitKumar0510-sudo/aria-voice)** — an AI phone receptionist. Manage the knowledge base, review call transcripts, and monitor call stats from one place.
 
-First, run the development server:
+Built with **Next.js 14 (App Router)**, **TypeScript**, and **Tailwind CSS**.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Features
+
+- 📊 **Dashboard** — at-a-glance call volume and activity metrics
+- 📞 **Calls** — browse call history and open full transcripts (`/calls`, `/calls/[id]`)
+- 📚 **Knowledge base** — add and manage the documents Aria answers from
+- ⚙️ **Settings** — configure the voice agent's runtime behaviour
+
+## Stack
+
+| Layer | Technology |
+|-------|------------|
+| Framework | Next.js 14 (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| Data | REST API to the [Aria Voice backend](https://github.com/VinitKumar0510-sudo/aria-voice) |
+
+## Project structure
+
+```
+app/
+  dashboard/      metrics overview
+  calls/          call list + [id] transcript detail
+  knowledge/      knowledge base management
+  settings/       agent configuration
+components/Sidebar.tsx
+lib/api.ts        typed API client
+lib/types.ts      shared types
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Getting started
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+cp .env.example .env.local   # point NEXT_PUBLIC_API_URL at the Aria Voice backend
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Learn More
+> **Backend:** this dashboard talks to [aria-voice](https://github.com/VinitKumar0510-sudo/aria-voice) (FastAPI · Twilio · Deepgram · ElevenLabs · Claude · Supabase).
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+*Built by [Vinit Kumar](https://github.com/VinitKumar0510-sudo) — AI Engineer, Melbourne.*
