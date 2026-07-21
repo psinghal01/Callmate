@@ -15,7 +15,7 @@ _WS_URL = (
     "&utterance_end_ms=1000"
     "&vad_events=true"
     "&smart_format=true"
-    "&endpointing=100"
+    "&endpointing=200"
 )
 
 
@@ -45,12 +45,18 @@ class DeepgramClient:
                 pass
 
     async def close(self) -> None:
-        if self._receive_task:
-            self._receive_task.cancel()
+        # Close the socket first so the receive loop exits cleanly,
+        # then await the task so no orphaned future logs a stray close error
         if self._ws:
             try:
                 await self._ws.close()
             except Exception:
+                pass
+        if self._receive_task:
+            self._receive_task.cancel()
+            try:
+                await self._receive_task
+            except (asyncio.CancelledError, Exception):
                 pass
 
     async def _receive_loop(self) -> None:

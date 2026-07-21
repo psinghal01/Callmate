@@ -69,7 +69,6 @@ async def crawl_site(business_id: str, start_url: str) -> str:
     Returns document_id.
     """
     base = urlparse(start_url)
-    domain = f"{base.scheme}://{base.netloc}"
     visited: set[str] = set()
     queue: deque[str] = deque([start_url])
     all_text: list[str] = []
@@ -191,10 +190,13 @@ async def retrieve(business_id: str, query: str, top_k: int = 6) -> str:
         "query_embedding": query_vector,
         "match_business_id": business_id,
         "match_count": top_k,
-        "min_similarity": 0.25,  # lower threshold = more results returned
+        "min_similarity": 0.2,
     }).execute())
 
     if not result.data:
         return ""
 
-    return "\n\n---\n\n".join(row["content"] for row in result.data)
+    # Cap at 4000 chars — wide enough to include pricing/model chunks,
+    # still small enough to keep Claude fast
+    combined = "\n\n---\n\n".join(row["content"] for row in result.data)
+    return combined[:4000]

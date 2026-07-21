@@ -13,8 +13,11 @@ class CallState:
     business_id: Optional[str] = None
     business: Optional[dict] = None
     conversation_id: Optional[str] = None
+    caller_number: str = "unknown"
+    started_at: float = 0.0  # epoch seconds, for duration calc
 
     conversation_history: list = field(default_factory=list)
+    setup_done: asyncio.Event = field(default_factory=asyncio.Event)
 
     is_processing: bool = False
     is_speaking: bool = False
