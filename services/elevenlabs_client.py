@@ -5,12 +5,7 @@ import websockets
 from config import settings
 
 _MODEL = "eleven_flash_v2_5"
-_FORMAT = "ulaw_8000"
-
-_WS_URL = (
-    f"wss://api.elevenlabs.io/v1/text-to-speech/{settings.ELEVENLABS_VOICE_ID}/stream-input"
-    f"?model_id={_MODEL}&output_format={_FORMAT}&inactivity_timeout=20"
-)
+_FORMAT = "ulaw_8000"  # phone default; browser uses "pcm_16000"
 
 _VOICE_SETTINGS = {
     "stability": 0.55,
@@ -23,14 +18,22 @@ _VOICE_SETTINGS = {
 _CHUNK_SCHEDULE = [50, 120, 200, 260]
 
 
+def _ws_url(output_format: str) -> str:
+    return (
+        f"wss://api.elevenlabs.io/v1/text-to-speech/{settings.ELEVENLABS_VOICE_ID}/stream-input"
+        f"?model_id={_MODEL}&output_format={output_format}&inactivity_timeout=20"
+    )
+
+
 class ElevenLabsStream:
     """
     Streaming TTS over ElevenLabs WebSocket. Text is pushed in as Claude
     generates it; audio streams back continuously (no per-sentence gaps).
     """
 
-    def __init__(self, on_audio_chunk):
+    def __init__(self, on_audio_chunk, output_format: str = _FORMAT):
         self._on_audio = on_audio_chunk
+        self._output_format = output_format
         self._ws = None
         self._recv_task = None
         self._done = asyncio.Event()
@@ -38,7 +41,7 @@ class ElevenLabsStream:
     async def start(self) -> None:
         headers = {"xi-api-key": settings.ELEVENLABS_API_KEY}
         self._ws = await websockets.connect(
-            _WS_URL, additional_headers=headers, max_size=None
+            _ws_url(self._output_format), additional_headers=headers, max_size=None
         )
         # BOS — must be first message
         await self._ws.send(json.dumps({

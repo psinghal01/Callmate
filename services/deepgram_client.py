@@ -4,19 +4,20 @@ import websockets
 from typing import Callable, Awaitable, Optional
 from config import settings
 
-_WS_URL = (
-    "wss://api.deepgram.com/v1/listen"
-    "?model=nova-3"
-    "&language=en"
-    "&encoding=mulaw"
-    "&sample_rate=8000"
-    "&channels=1"
-    "&interim_results=true"
-    "&utterance_end_ms=1000"
-    "&vad_events=true"
-    "&smart_format=true"
-    "&endpointing=200"
-)
+def _build_url(encoding: str, sample_rate: int) -> str:
+    return (
+        "wss://api.deepgram.com/v1/listen"
+        "?model=nova-3"
+        "&language=en"
+        f"&encoding={encoding}"
+        f"&sample_rate={sample_rate}"
+        "&channels=1"
+        "&interim_results=true"
+        "&utterance_end_ms=1000"
+        "&vad_events=true"
+        "&smart_format=true"
+        "&endpointing=200"
+    )
 
 
 class DeepgramClient:
@@ -25,16 +26,19 @@ class DeepgramClient:
         on_transcript: Callable[[str, bool, bool], Awaitable[None]],
         on_speech_started: Callable[[], Awaitable[None]],
         on_interim_final: Optional[Callable[[str], Awaitable[None]]] = None,
+        encoding: str = "mulaw",     # phone default; browser uses "linear16"
+        sample_rate: int = 8000,     # phone default; browser uses 16000
     ):
         self._on_transcript = on_transcript
         self._on_speech_started = on_speech_started
         self._on_interim_final = on_interim_final
+        self._url = _build_url(encoding, sample_rate)
         self._ws = None
         self._receive_task: Optional[asyncio.Task] = None
 
     async def connect(self) -> None:
         headers = {"Authorization": f"Token {settings.DEEPGRAM_API_KEY}"}
-        self._ws = await websockets.connect(_WS_URL, additional_headers=headers)
+        self._ws = await websockets.connect(self._url, additional_headers=headers)
         self._receive_task = asyncio.create_task(self._receive_loop())
 
     async def send_audio(self, audio_bytes: bytes) -> None:

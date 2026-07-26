@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Talk to Aria</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, system-ui, sans-serif;
+    background: #0f172a; color: #e2e8f0; height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  h1 { font-weight: 600; margin: 0 0 4px; }
+  .sub { color: #64748b; margin-bottom: 32px; font-size: 14px; }
+  button {
+    background: #6366f1; color: white; border: none; border-radius: 999px;
+    padding: 16px 40px; font-size: 16px; font-weight: 600; cursor: pointer;
+    transition: background .2s;
+  }
+  button:hover { background: #4f46e5; }
+  button:disabled { background: #334155; cursor: default; }
+  button.live { background: #dc2626; }
+  #transcript {
+    margin-top: 32px; width: 640px; max-width: 90vw; height: 300px;
+    overflow-y: auto; background: #1e293b; border-radius: 12px; padding: 16px;
+  }
+  .msg { margin-bottom: 12px; line-height: 1.4; }
+  .msg .who { font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: .05em; }
+  .msg.assistant .who { color: #818cf8; }
+  #status { margin-top: 16px; font-size: 13px; color: #64748b; height: 18px; }
+</style>
+</head>
+<body>
+  <h1>Talk to Aria</h1>
+  <div class="sub">AI receptionist for Aaditya Rentals — ask about vehicles, prices, availability</div>
+  <button id="btn">Start talking</button>
+  <div id="status"></div>
+  <div id="transcript"></div>
+
+<script>
+const btn = document.getElementById('btn');
+const statusEl = document.getElementById('status');
+const transcriptEl = document.getElementById('transcript');
+
+let ws, audioCtx, micStream, procNode, playCtx, nextPlayTime = 0;
+let running = false;
+
+const TARGET_RATE = 16000;
+
+function addMsg(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `<div class="who">${role === 'assistant' ? 'Aria' : 'You'}</div>${text}`;
+  transcriptEl.appendChild(div);
+  transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+
+function downsample(float32, inRate) {
+  if (inRate === TARGET_RATE) return float32;
+  const ratio = inRate / TARGET_RATE;
+  const outLen = Math.floor(float32.length / ratio);
+  const out = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.max(-1, Math.min(1, float32[Math.floor(i * ratio)]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+function playPCM(int16) {
+  const f32 = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) f32[i] = int16[i] / 32768;
+  const buf = playCtx.createBuffer(1, f32.length, TARGET_RATE);
+  buf.getChannelData(0).set(f32);
+  const src = playCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(playCtx.destination);
+  const now = playCtx.currentTime;
+  if (nextPlayTime < now) nextPlayTime = now;
+  src.start(nextPlayTime);
+  nextPlayTime += buf.duration;
+}
+
+async function start() {
+  running = true;
+  btn.textContent = 'Stop'; btn.classList.add('live');
+  transcriptEl.innerHTML = '';
+  nextPlayTime = 0;
+
+  playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  await playCtx.resume();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/demo-stream`);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === 'string') {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'transcript') addMsg(m.role, m.text);
+      else if (m.type === 'status') statusEl.textContent = m.text;
+      else if (m.type === 'ended') { statusEl.textContent = m.reason; stop(); }
+    } else {
+      playPCM(new Int16Array(ev.data));
+    }
+  };
+
+  ws.onopen = async () => {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: {
+      channelCount: 1, echoCancellation: true, noiseSuppression: true
+    }});
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioCtx.createMediaStreamSource(micStream);
+    procNode = audioCtx.createScriptProcessor(4096, 1, 1);
+    source.connect(procNode);
+    procNode.connect(audioCtx.destination);
+    procNode.onaudioprocess = (e) => {
+      if (!running || ws.readyState !== 1) return;
+      // Don't send mic while Aria's audio is still playing (+150ms echo tail).
+      // This gates the mic precisely to real playback — no echo, no dead window.
+      if (playCtx.currentTime < nextPlayTime + 0.15) return;
+      const pcm = downsample(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
+      ws.send(pcm.buffer);
+    };
+    statusEl.textContent = 'Listening…';
+  };
+
+  ws.onclose = () => stop();
+}
+
+function stop() {
+  running = false;
+  btn.textContent = 'Start talking'; btn.classList.remove('live');
+  if (procNode) procNode.disconnect();
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  if (ws && ws.readyState === 1) ws.close();
+}
+
+btn.onclick = () => running ? stop() : start();
+</script>
+</body>
+</html>
