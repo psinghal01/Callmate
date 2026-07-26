@@ -3,133 +3,328 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Talk to Aria</title>
+<title>Aria — Talk to a human-like AI assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; }
+  :root {
+    --violet: #8b5cf6;
+    --fuchsia: #d946ef;
+    --coral: #fb7185;
+    --ink: #0a0a0f;
+    --panel: rgba(255,255,255,0.04);
+    --panel-brd: rgba(255,255,255,0.08);
+    --text: #ece9f5;
+    --muted: #8b87a0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
   body {
-    margin: 0; font-family: -apple-system, system-ui, sans-serif;
-    background: #0f172a; color: #e2e8f0; height: 100vh;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    color: var(--text);
+    background: #07070c;
+    min-height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 40px 20px 60px;
+    -webkit-font-smoothing: antialiased;
   }
-  h1 { font-weight: 600; margin: 0 0 4px; }
-  .sub { color: #64748b; margin-bottom: 32px; font-size: 14px; }
-  button {
-    background: #6366f1; color: white; border: none; border-radius: 999px;
-    padding: 16px 40px; font-size: 16px; font-weight: 600; cursor: pointer;
-    transition: background .2s;
+
+  header { text-align: center; margin-bottom: 8px; }
+  .logo {
+    font-weight: 700; font-size: 15px; letter-spacing: -0.01em;
+    background: linear-gradient(90deg, var(--violet), var(--fuchsia), var(--coral));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin-bottom: 28px;
   }
-  button:hover { background: #4f46e5; }
-  button:disabled { background: #334155; cursor: default; }
-  button.live { background: #dc2626; }
-  #transcript {
-    margin-top: 32px; width: 640px; max-width: 90vw; height: 300px;
-    overflow-y: auto; background: #1e293b; border-radius: 12px; padding: 16px;
+  h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 8px; }
+  .tagline { color: var(--muted); font-size: 15px; max-width: 440px; line-height: 1.5; margin: 0 auto; }
+  .tagline b { color: #c9c4de; font-weight: 600; }
+
+  /* ── Voice orb ─────────────────────────────────────────── */
+  .stage { margin: 40px 0 8px; position: relative; width: 220px; height: 220px;
+           display: flex; align-items: center; justify-content: center; }
+  .orb {
+    width: 150px; height: 150px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 32% 28%, #fff6, transparent 40%),
+      linear-gradient(150deg, var(--violet), var(--fuchsia) 55%, var(--coral));
+    transform: scale(var(--scale, 1));
+    box-shadow:
+      0 0 calc(40px + var(--glow,0.4) * 90px) rgba(217,70,239, calc(0.35 + var(--glow,0.4)*0.5)),
+      inset 0 0 40px rgba(255,255,255,0.15);
+    transition: transform .08s linear;
+    cursor: pointer;
   }
-  .msg { margin-bottom: 12px; line-height: 1.4; }
-  .msg .who { font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: .05em; }
-  .msg.assistant .who { color: #818cf8; }
-  #status { margin-top: 16px; font-size: 13px; color: #64748b; height: 18px; }
+  .orb::after {
+    content: ''; position: absolute; inset: -18px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid rgba(217,70,239,0.25);
+    opacity: 0; pointer-events: none;
+  }
+  .stage.active .ring { animation: ripple 2.4s ease-out infinite; }
+  @keyframes ripple {
+    0% { transform: scale(0.7); opacity: .5; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+
+  .status { margin-top: 22px; height: 22px; font-size: 14px; font-weight: 500;
+            color: var(--muted); letter-spacing: 0.01em; display: flex; align-items: center; gap: 8px; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .status.listening .dot { background: #34d399; box-shadow: 0 0 8px #34d399; }
+  .status.speaking .dot { background: var(--fuchsia); box-shadow: 0 0 8px var(--fuchsia); }
+  .status.thinking .dot { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  .cta {
+    margin-top: 26px; border: none; border-radius: 999px; cursor: pointer;
+    padding: 15px 44px; font-size: 15px; font-weight: 600; font-family: inherit;
+    color: white; background: linear-gradient(135deg, var(--violet), var(--fuchsia));
+    box-shadow: 0 8px 30px rgba(139,92,246,0.35); transition: transform .15s, box-shadow .15s, background .2s;
+  }
+  .cta:hover { transform: translateY(-1px); box-shadow: 0 12px 36px rgba(139,92,246,0.45); }
+  .cta:active { transform: translateY(0); }
+  .cta.live { background: linear-gradient(135deg, #f43f5e, #e11d48); box-shadow: 0 8px 30px rgba(244,63,94,0.35); }
+
+  /* ── Conversation ──────────────────────────────────────── */
+  .convo {
+    width: 560px; max-width: 92vw; margin-top: 34px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .bubble {
+    max-width: 78%; padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.45;
+    animation: rise .35s cubic-bezier(.2,.8,.2,1); backdrop-filter: blur(8px);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .bubble.user { align-self: flex-end; background: linear-gradient(135deg, var(--violet), #7c3aed);
+                 border-bottom-right-radius: 6px; color: #fff; }
+  .bubble.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--panel-brd);
+                      border-bottom-left-radius: 6px; }
+  .bubble .who { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; opacity: .6; margin-bottom: 3px; }
+
+  /* ── Make it yours ─────────────────────────────────────── */
+  .byo {
+    width: 560px; max-width: 92vw; margin-top: 36px;
+    background: var(--panel); border: 1px solid var(--panel-brd); border-radius: 16px; padding: 18px 20px;
+  }
+  .byo-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .byo-head .spark { font-size: 15px; }
+  .byo-title { font-size: 14px; font-weight: 600; }
+  .byo-hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+  .byo-row { display: flex; gap: 8px; }
+  .byo input[type=url] {
+    flex: 1; background: rgba(0,0,0,0.25); border: 1px solid var(--panel-brd); color: var(--text);
+    border-radius: 10px; padding: 11px 14px; font-size: 13.5px; font-family: inherit;
+  }
+  .byo input[type=url]::placeholder { color: #5a5670; }
+  .byo input[type=url]:focus { outline: none; border-color: var(--violet); }
+  .byo .teach {
+    border: none; border-radius: 10px; cursor: pointer; font-family: inherit;
+    padding: 11px 18px; font-size: 13.5px; font-weight: 600; color: #fff;
+    background: linear-gradient(135deg, var(--violet), var(--fuchsia)); white-space: nowrap;
+    transition: opacity .2s;
+  }
+  .byo .teach:disabled { opacity: .5; cursor: default; }
+  .byo-alt { margin-top: 11px; font-size: 12.5px; color: var(--muted); }
+  .byo-alt label { color: #b3a7e8; cursor: pointer; text-decoration: underline; }
+  #kbState { margin-top: 12px; font-size: 12.5px; min-height: 16px; line-height: 1.4; }
+
+  .hidden { display: none !important; }
+
+  /* ── Aurora background ─────────────────────────────────── */
+  .aura { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(100px); opacity: .5; mix-blend-mode: screen; will-change: transform; }
+  .b1 { width: 620px; height: 620px; background: radial-gradient(circle, #8b5cf6, transparent 68%); animation: d1 28s ease-in-out infinite; }
+  .b2 { width: 540px; height: 540px; background: radial-gradient(circle, #d946ef, transparent 68%); animation: d2 34s ease-in-out infinite; }
+  .b3 { width: 700px; height: 700px; background: radial-gradient(circle, #fb7185, transparent 70%); animation: d3 31s ease-in-out infinite; }
+  .b4 { width: 480px; height: 480px; background: radial-gradient(circle, #6366f1, transparent 68%); animation: d4 26s ease-in-out infinite; }
+  @keyframes d1 { 0%,100%{ transform: translate(-8vw,-6vh) scale(1); } 50%{ transform: translate(22vw,18vh) scale(1.25); } }
+  @keyframes d2 { 0%,100%{ transform: translate(70vw,-10vh) scale(1.1); } 50%{ transform: translate(48vw,30vh) scale(.85); } }
+  @keyframes d3 { 0%,100%{ transform: translate(60vw,75vh) scale(1); } 50%{ transform: translate(30vw,55vh) scale(1.2); } }
+  @keyframes d4 { 0%,100%{ transform: translate(10vw,80vh) scale(.9); } 50%{ transform: translate(35vw,45vh) scale(1.15); } }
+
+  header, .stage, .status, .cta, .convo, .byo { position: relative; z-index: 1; }
+
+  @media (max-width: 600px) { h1 { font-size: 24px; } .stage { width: 180px; height: 180px; } .orb { width: 120px; height: 120px; } }
 </style>
 </head>
 <body>
-  <h1>Talk to Aria</h1>
-  <div class="sub">AI receptionist for Aaditya Rentals — ask about vehicles, prices, availability</div>
-  <button id="btn">Start talking</button>
-  <div id="status"></div>
-  <div id="transcript"></div>
+  <div class="aura">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+  </div>
+  <header>
+    <div class="logo">✦ ARIA</div>
+    <h1>Talk to a human-like AI assistant</h1>
+    <p class="tagline" id="tagline">She's the receptionist for <b>Aaditya Rentals</b>. Ask about vehicles, prices, or availability — or teach her your own business below.</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="ring"></div>
+    <div class="orb" id="orb"></div>
+  </div>
+
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">Tap start, then just talk</span></div>
+
+  <button class="cta" id="btn">Start talking</button>
+
+  <div class="convo" id="transcript"></div>
+
+  <div class="byo">
+    <div class="byo-head"><span class="spark">✦</span><span class="byo-title">Make Aria yours</span></div>
+    <div class="byo-hint">Point her at any business website and she'll learn it in seconds — then have a real conversation about it. Temporary and private; wiped the moment you leave.</div>
+    <div class="byo-row">
+      <input type="url" id="urlInput" placeholder="https://a-business-website.com" />
+      <button class="teach" id="buildBtn">Teach Aria</button>
+    </div>
+    <div class="byo-alt">…or <label for="pdfInput">upload a PDF</label><input type="file" id="pdfInput" accept=".pdf" class="hidden" /></div>
+    <div id="kbState"></div>
+  </div>
 
 <script>
 const btn = document.getElementById('btn');
 const statusEl = document.getElementById('status');
+const statusText = document.getElementById('statusText');
 const transcriptEl = document.getElementById('transcript');
+const stage = document.getElementById('stage');
+const orb = document.getElementById('orb');
+const taglineEl = document.getElementById('tagline');
 
-let ws, audioCtx, micStream, procNode, playCtx, nextPlayTime = 0;
-let running = false;
-
+let ws, audioCtx, micStream, procNode, playCtx, analyser, nextPlayTime = 0;
+let running = false, awaitingReply = false, micLevel = 0;
+let businessId = null;
 const TARGET_RATE = 16000;
+
+// ── Orb animation (driven by real audio amplitude) ──────────────────────────
+let orbLevel = 0;
+function orbLoop(t) {
+  let target = 0, state = 'idle';
+  if (!running) {
+    target = 0.12 + 0.06 * Math.sin(t / 900);       // gentle breathing
+  } else if (playCtx && playCtx.currentTime < nextPlayTime) {
+    state = 'speaking';
+    if (analyser) {
+      const buf = new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(buf);
+      let sum = 0; for (let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum+=v*v; }
+      target = Math.min(1, Math.sqrt(sum/buf.length) * 3.2);
+    } else target = 0.5;
+  } else if (awaitingReply) {
+    state = 'thinking';
+    target = 0.18 + 0.12 * Math.sin(t / 260);
+  } else {
+    state = 'listening';
+    target = Math.min(1, micLevel * 3.2);
+  }
+  orbLevel += (target - orbLevel) * 0.18;
+  orb.style.setProperty('--scale', (1 + orbLevel * 0.4).toFixed(3));
+  orb.style.setProperty('--glow', orbLevel.toFixed(3));
+  setStatus(running ? state : 'idle');
+  requestAnimationFrame(orbLoop);
+}
+requestAnimationFrame(orbLoop);
+
+const STATUS_COPY = {
+  idle: 'Tap start, then just talk',
+  listening: 'Listening…',
+  thinking: 'Aria is thinking…',
+  speaking: 'Aria is speaking',
+};
+let curState = '';
+function setStatus(s) {
+  if (s === curState) return;
+  curState = s;
+  statusEl.className = 'status ' + s;
+  statusText.textContent = STATUS_COPY[s] || '';
+  stage.classList.toggle('active', s === 'speaking' || s === 'listening');
+}
 
 function addMsg(role, text) {
   const div = document.createElement('div');
-  div.className = 'msg ' + role;
+  div.className = 'bubble ' + role;
   div.innerHTML = `<div class="who">${role === 'assistant' ? 'Aria' : 'You'}</div>${text}`;
   transcriptEl.appendChild(div);
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
+  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
 }
 
 function downsample(float32, inRate) {
-  if (inRate === TARGET_RATE) return float32;
-  const ratio = inRate / TARGET_RATE;
-  const outLen = Math.floor(float32.length / ratio);
-  const out = new Int16Array(outLen);
-  for (let i = 0; i < outLen; i++) {
-    const s = Math.max(-1, Math.min(1, float32[Math.floor(i * ratio)]));
-    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  // also compute mic level for the orb
+  let sum = 0; for (let i=0;i<float32.length;i++) sum += float32[i]*float32[i];
+  micLevel = Math.sqrt(sum / float32.length);
+  if (inRate === TARGET_RATE) {
+    const out = new Int16Array(float32.length);
+    for (let i=0;i<float32.length;i++){ const s=Math.max(-1,Math.min(1,float32[i])); out[i]=s<0?s*0x8000:s*0x7fff; }
+    return out;
   }
+  const ratio = inRate / TARGET_RATE, outLen = Math.floor(float32.length / ratio);
+  const out = new Int16Array(outLen);
+  for (let i=0;i<outLen;i++){ const s=Math.max(-1,Math.min(1,float32[Math.floor(i*ratio)])); out[i]=s<0?s*0x8000:s*0x7fff; }
   return out;
 }
 
 function playPCM(int16) {
   const f32 = new Float32Array(int16.length);
-  for (let i = 0; i < int16.length; i++) f32[i] = int16[i] / 32768;
+  for (let i=0;i<int16.length;i++) f32[i] = int16[i] / 32768;
   const buf = playCtx.createBuffer(1, f32.length, TARGET_RATE);
   buf.getChannelData(0).set(f32);
   const src = playCtx.createBufferSource();
-  src.buffer = buf;
-  src.connect(playCtx.destination);
+  src.buffer = buf; src.connect(analyser);
   const now = playCtx.currentTime;
   if (nextPlayTime < now) nextPlayTime = now;
-  src.start(nextPlayTime);
-  nextPlayTime += buf.duration;
+  src.start(nextPlayTime); nextPlayTime += buf.duration;
 }
 
 async function start() {
-  running = true;
-  btn.textContent = 'Stop'; btn.classList.add('live');
-  transcriptEl.innerHTML = '';
-  nextPlayTime = 0;
+  running = true; awaitingReply = false;
+  btn.textContent = 'End conversation'; btn.classList.add('live');
+  transcriptEl.innerHTML = ''; nextPlayTime = 0;
 
   playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
   await playCtx.resume();
+  analyser = playCtx.createAnalyser(); analyser.fftSize = 256; analyser.connect(playCtx.destination);
+
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/demo-stream`);
+  const q = businessId ? `?business_id=${encodeURIComponent(businessId)}` : '';
+  ws = new WebSocket(`${proto}://${location.host}/demo-stream${q}`);
   ws.binaryType = 'arraybuffer';
 
   ws.onmessage = (ev) => {
     if (typeof ev.data === 'string') {
       const m = JSON.parse(ev.data);
-      if (m.type === 'transcript') addMsg(m.role, m.text);
-      else if (m.type === 'status') statusEl.textContent = m.text;
-      else if (m.type === 'ended') { statusEl.textContent = m.reason; stop(); }
+      if (m.type === 'transcript') {
+        addMsg(m.role, m.text);
+        if (m.role === 'user') awaitingReply = true;
+        if (m.role === 'assistant') awaitingReply = false;
+      } else if (m.type === 'ended') { statusText.textContent = m.reason; stop(); }
     } else {
+      awaitingReply = false;
       playPCM(new Int16Array(ev.data));
     }
   };
 
   ws.onopen = async () => {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: {
-      channelCount: 1, echoCancellation: true, noiseSuppression: true
-    }});
+      channelCount: 1, echoCancellation: true, noiseSuppression: true } });
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const source = audioCtx.createMediaStreamSource(micStream);
     procNode = audioCtx.createScriptProcessor(4096, 1, 1);
-    source.connect(procNode);
-    procNode.connect(audioCtx.destination);
+    source.connect(procNode); procNode.connect(audioCtx.destination);
     procNode.onaudioprocess = (e) => {
       if (!running || ws.readyState !== 1) return;
-      // Don't send mic while Aria's audio is still playing (+150ms echo tail).
-      // This gates the mic precisely to real playback — no echo, no dead window.
-      if (playCtx.currentTime < nextPlayTime + 0.15) return;
-      const pcm = downsample(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
-      ws.send(pcm.buffer);
+      if (playCtx.currentTime < nextPlayTime + 0.15) { micLevel = 0; return; }
+      ws.send(downsample(e.inputBuffer.getChannelData(0), audioCtx.sampleRate).buffer);
     };
-    statusEl.textContent = 'Listening…';
   };
-
   ws.onclose = () => stop();
 }
 
 function stop() {
-  running = false;
+  running = false; micLevel = 0;
   btn.textContent = 'Start talking'; btn.classList.remove('live');
   if (procNode) procNode.disconnect();
   if (micStream) micStream.getTracks().forEach(t => t.stop());
@@ -138,6 +333,54 @@ function stop() {
 }
 
 btn.onclick = () => running ? stop() : start();
+orb.onclick = () => { if (!running) start(); };
+
+// ── Bring your own knowledge ────────────────────────────────────────────────
+const urlInput = document.getElementById('urlInput');
+const buildBtn = document.getElementById('buildBtn');
+const pdfInput = document.getElementById('pdfInput');
+const kbState = document.getElementById('kbState');
+
+async function pollUntilReady(bid, name) {
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const d = await (await fetch(`/demo/status/${bid}`)).json();
+    if (d.status === 'ready') {
+      businessId = bid;
+      kbState.style.color = '#34d399';
+      kbState.innerHTML = `✓ Aria learned <b>${name}</b> (${d.chunks} sections). Hit <b>Start talking</b>.`;
+      taglineEl.innerHTML = `She just learned <b>${name}</b>. Ask her anything about it.`;
+      buildBtn.disabled = false; buildBtn.textContent = 'Teach Aria';
+      return;
+    }
+    if (d.status === 'error') { fail('Could not read that source — try another URL or a PDF.'); return; }
+  }
+  fail('Taking too long — try a smaller page or PDF.');
+}
+function fail(msg){ kbState.style.color='#f87171'; kbState.textContent=msg; buildBtn.disabled=false; buildBtn.textContent='Teach Aria'; }
+
+async function buildFromUrl() {
+  const url = urlInput.value.trim();
+  if (!url) return;
+  buildBtn.disabled = true; buildBtn.textContent = 'Learning…';
+  kbState.style.color = '#8b87a0'; kbState.textContent = 'Reading the site and building Aria’s knowledge…';
+  try {
+    const res = await fetch('/demo/ingest-url', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ url }) });
+    if (!res.ok) throw new Error();
+    const d = await res.json(); pollUntilReady(d.business_id, d.name);
+  } catch { fail('Something went wrong — check the URL.'); }
+}
+async function buildFromPdf(file) {
+  buildBtn.disabled = true; kbState.style.color = '#8b87a0'; kbState.textContent = `Reading ${file.name}…`;
+  try {
+    const form = new FormData(); form.append('file', file);
+    const res = await fetch('/demo/ingest-pdf', { method:'POST', body: form });
+    if (!res.ok) throw new Error();
+    const d = await res.json(); pollUntilReady(d.business_id, d.name);
+  } catch { fail('Could not process that PDF (max 8MB).'); }
+}
+buildBtn.onclick = buildFromUrl;
+pdfInput.onchange = (e) => { if (e.target.files[0]) buildFromPdf(e.target.files[0]); };
 </script>
 </body>
 </html>

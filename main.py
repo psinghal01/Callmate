@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from routers.twilio_webhook import router as webhook_router
 from routers.twilio_stream import router as stream_router
 from routers.demo_stream import router as demo_router
+from routers.demo_knowledge import router as demo_knowledge_router, sweep_expired_ephemerals
 from routers.knowledge import router as knowledge_router
 from routers.conversations import router as conversations_router
 from routers.stats import router as stats_router
@@ -23,10 +24,17 @@ app.add_middleware(
 app.include_router(webhook_router)
 app.include_router(stream_router)
 app.include_router(demo_router)
+app.include_router(demo_knowledge_router)
 app.include_router(knowledge_router)
 app.include_router(conversations_router)
 app.include_router(stats_router)
 app.include_router(settings_router)
+
+
+@app.on_event("startup")
+async def _startup_cleanup():
+    # Remove any ephemeral demo businesses left over from previous runs
+    await sweep_expired_ephemerals()
 
 
 @app.get("/health")

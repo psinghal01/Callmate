@@ -54,6 +54,12 @@ async def demo_stream(websocket: WebSocket):
     sess = DemoSession(websocket)
     deepgram: DeepgramClient | None = None
     started = time.time()
+    is_ephemeral = False
+
+    # Business can be overridden via ?business_id= (ephemeral BYO-knowledge demo)
+    qp = websocket.query_params.get("business_id")
+    if qp:
+        sess.business_id = qp
 
     async def send_json(obj):
         try:
@@ -66,9 +72,10 @@ async def demo_stream(websocket: WebSocket):
         try:
             db = get_db()
             biz = await run(lambda: db.table("businesses")
-                .select("name, persona_name, tone")
+                .select("name, persona_name, tone, plan")
                 .eq("id", sess.business_id).single().execute())
             sess.business = biz.data or {}
+            is_ephemeral = (sess.business.get("plan") == "ephemeral_demo")
             doc = await run(lambda: db.table("documents")
                 .select("id", count="exact")
                 .eq("business_id", sess.business_id)
@@ -86,9 +93,14 @@ async def demo_stream(websocket: WebSocket):
         )
         await deepgram.connect()
 
-        await send_json({"type": "status", "text": f"Connected to {sess.business.get('name','Aria')}"})
+        biz_name = sess.business.get("name", "")
+        await send_json({"type": "status", "text": f"Connected — {biz_name}" if biz_name else "Connected"})
+        greeting = (
+            f"Hi there, thanks for calling {biz_name}! How can I help you today?"
+            if is_ephemeral and biz_name else _GREETING
+        )
         sess.ready_at = time.time() + 2.0
-        asyncio.create_task(_speak(sess, _GREETING, send_json))
+        asyncio.create_task(_speak(sess, greeting, send_json))
 
         # Main receive loop
         while True:
@@ -120,6 +132,11 @@ async def demo_stream(websocket: WebSocket):
     finally:
         if deepgram:
             await deepgram.close()
+        # Tear down the throwaway knowledge base the moment the visitor leaves
+        if is_ephemeral:
+            from routers.demo_knowledge import delete_ephemeral_business
+            await delete_ephemeral_business(sess.business_id)
+            print(f"[Demo] deleted ephemeral business {sess.business_id}")
 
 
 async def _on_transcript(transcript, speech_final, sess: DemoSession, send_json):
