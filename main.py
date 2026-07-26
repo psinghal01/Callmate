@@ -1,7 +1,10 @@
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+
+from services.db import get_db, run
 
 from routers.twilio_webhook import router as webhook_router
 from routers.twilio_stream import router as stream_router
@@ -40,6 +43,18 @@ async def _startup_cleanup():
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/keep-warm")
+async def keep_warm():
+    """Touch Supabase (and wake this Railway container) so the free-tier ~7-day
+    idle timer never pauses the DB. Hit by a scheduled GitHub Action every few hours."""
+    try:
+        db = get_db()
+        await run(lambda: db.table("businesses").select("id").limit(1).execute())
+        return {"ok": True, "supabase": "touched"}
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)[:200]}, status_code=503)
 
 
 # Serve the browser demo test page at /demo

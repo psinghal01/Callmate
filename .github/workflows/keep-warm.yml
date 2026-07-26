@@ -1,0 +1,26 @@
+name: keep-warm
+
+# Pings Aria's /keep-warm endpoint on a schedule. That endpoint does a trivial
+# Supabase read, which resets Supabase's free-tier ~7-day idle timer (and wakes
+# the Railway container). Without this, the live Aria demo silently breaks after
+# a week of no visitors.
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # every 6 hours (well under the 7-day pause threshold)
+  workflow_dispatch: {} # allow manual runs from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Aria keep-warm (touches Supabase)
+        run: |
+          URL="https://aria-demo-production-d8d7.up.railway.app/keep-warm"
+          for i in 1 2 3; do
+            code=$(curl -sS -m 90 -o /tmp/body -w "%{http_code}" "$URL" || echo 000)
+            echo "attempt $i -> HTTP $code"; cat /tmp/body 2>/dev/null; echo
+            [ "$code" = "200" ] && exit 0
+            sleep 15
+          done
+          echo "keep-warm failed after 3 attempts"; exit 1
