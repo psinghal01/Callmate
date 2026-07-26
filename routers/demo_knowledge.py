@@ -11,11 +11,12 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Request
 from pydantic import BaseModel
 
 from services.db import get_db, run
 from services.rag import ingest_url, ingest_pdf
+from services import guardrails
 
 router = APIRouter(prefix="/demo")
 
@@ -51,7 +52,10 @@ async def _create_ephemeral_business(name: str) -> str:
 
 
 @router.post("/ingest-url")
-async def ingest_url_demo(body: UrlBody):
+async def ingest_url_demo(body: UrlBody, request: Request):
+    ok, reason = await guardrails.try_ingest(guardrails.client_ip(request.headers))
+    if not ok:
+        raise HTTPException(429, reason)
     if not body.url.startswith(("http://", "https://")):
         raise HTTPException(400, "URL must start with http:// or https://")
     name = body.name or _derive_name(body.url)
@@ -61,7 +65,10 @@ async def ingest_url_demo(body: UrlBody):
 
 
 @router.post("/ingest-pdf")
-async def ingest_pdf_demo(name: str = Form(None), file: UploadFile = File(...)):
+async def ingest_pdf_demo(request: Request, name: str = Form(None), file: UploadFile = File(...)):
+    ok, reason = await guardrails.try_ingest(guardrails.client_ip(request.headers))
+    if not ok:
+        raise HTTPException(429, reason)
     if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(400, "Only PDF files are supported")
     data = await file.read()

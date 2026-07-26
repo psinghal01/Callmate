@@ -14,6 +14,7 @@ Protocol:
     - {"type":"ended","reason": "..."}
 """
 import asyncio
+import os
 import time
 import json
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -23,6 +24,7 @@ from services.elevenlabs_client import ElevenLabsStream
 from services.claude_client import stream_response
 from services.rag import retrieve
 from services.db import get_db, run
+from services import guardrails
 from prompts.system_prompt import build as build_system_prompt
 
 router = APIRouter()
@@ -31,8 +33,8 @@ router = APIRouter()
 _DEMO_BUSINESS_ID = "02a4abd7-cb30-4a66-b2be-6ddab832b2c4"  # Aaditya Rentals
 _GREETING = "Hi there, thanks for calling! How can I help you today?"
 
-# Guardrails for a public demo
-_SESSION_LIMIT_S = 120
+# Guardrails for a public demo (env-tunable)
+_SESSION_LIMIT_S = int(os.environ.get("DEMO_SESSION_SECONDS", "120"))
 
 
 class DemoSession:
@@ -51,6 +53,18 @@ class DemoSession:
 @router.websocket("/demo-stream")
 async def demo_stream(websocket: WebSocket):
     await websocket.accept()
+
+    # Guardrail: reserve a session slot (concurrent + per-IP + global daily caps).
+    ip = guardrails.client_ip(websocket.headers)
+    ok, reason = await guardrails.try_start_session(ip)
+    if not ok:
+        try:
+            await websocket.send_text(json.dumps({"type": "ended", "reason": reason}))
+            await websocket.close()
+        except Exception:
+            pass
+        return
+
     sess = DemoSession(websocket)
     deepgram: DeepgramClient | None = None
     started = time.time()
@@ -130,6 +144,7 @@ async def demo_stream(websocket: WebSocket):
     except Exception as e:
         print(f"[Demo] error: {e}")
     finally:
+        await guardrails.end_session()
         if deepgram:
             await deepgram.close()
         # Tear down the throwaway knowledge base the moment the visitor leaves
